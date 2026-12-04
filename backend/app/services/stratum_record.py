@@ -22,6 +22,21 @@ class StratumRecordService(BaseModuleService):
          "require_statuses": ["已布设", "发掘中"], "require_exists": True},
     ]
 
+    def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+        # 地层复核提交必须关联剖面高程确认单，且整组起点与各段高程可从同一份测点记录复算
+        if action == "提交复核":
+            entry = store.find(self.MODULE, entry_id)
+            if entry is None:
+                return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
+            from app.services import service_for
+            gate_svc = service_for("elevation_confirmation")
+            gate = gate_svc.stratum_gate(
+                str(entry.get("所属探方", "")), str(entry.get("层位编号", ""))
+            )
+            if not gate["允许提交"]:
+                return None, gate["说明"]
+        return super()._run_action(entry_id, action)
+
     def stratum_profile(self, trench_code: str = "") -> dict[str, Any]:
         """地层柱状图数据：按深度排序并附加包含物和土样信息。"""
         strata = store.rows(self.MODULE)

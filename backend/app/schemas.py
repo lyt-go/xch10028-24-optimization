@@ -29,3 +29,8 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+
+
+class SheetActionPayload(BaseModel):
+    """剖面高程确认单领域动作的统一请求体。"""
+    values: dict[str, Any] = Field(default_factory=dict)

@@ -26,6 +26,16 @@ class Store:
                     for name, rows in SEED_ROWS.items()
                 ],
             )
+            # 新版本新增模块：对升级前已建库的环境补种，保证服务可读可写
+            known = {name for (name,) in db.execute("SELECT name FROM modules").fetchall()}
+            db.executemany(
+                "INSERT OR IGNORE INTO modules VALUES (?,?)",
+                [
+                    (name, json.dumps(rows, ensure_ascii=False))
+                    for name, rows in SEED_ROWS.items()
+                    if name not in known
+                ],
+            )
 
     def connect(self):
         return sqlite3.connect(self.path, timeout=10)

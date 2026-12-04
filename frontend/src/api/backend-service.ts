@@ -87,3 +87,56 @@ export function fetchRestorationProgress() {
     '/api/restoration-progress',
   )
 }
+
+// ---- 剖面高程确认单 ----
+export type SheetActionResult = ActionResult & { entry?: Record<string, any> | null }
+
+function sheetPost(path: string, values: Record<string, any> = {}): Promise<SheetActionResult> {
+  return request(path, { method: 'POST', body: JSON.stringify({ values }) }).then((r) => r.json())
+}
+
+export function openElevationSheet(values: Record<string, any>) {
+  return sheetPost('/api/elevation-sheets', values)
+}
+
+export function fetchElevationSheet(sheetId: number) {
+  return fetchJson<{ ok: boolean; sheet: Record<string, any> }>(`/api/elevation-sheets/${sheetId}`)
+}
+
+export function signElevationPoint(sheetId: number, values: Record<string, any>) {
+  return sheetPost(`/api/elevation-sheets/${sheetId}/points`, values)
+}
+
+export function addElevationSegment(sheetId: number, values: Record<string, any>) {
+  return sheetPost(`/api/elevation-sheets/${sheetId}/segments`, values)
+}
+
+export function verifyElevationSegment(sheetId: number, values: Record<string, any>) {
+  return sheetPost(`/api/elevation-sheets/${sheetId}/segments/verify`, values)
+}
+
+export function submitElevationCorrection(sheetId: number, values: Record<string, any>) {
+  return sheetPost(`/api/elevation-sheets/${sheetId}/corrections`, values)
+}
+
+export function reopenElevationSheet(sheetId: number) {
+  return sheetPost(`/api/elevation-sheets/${sheetId}/reopen`)
+}
+
+export function fetchElevationRecompute(sheetId: number) {
+  return fetchJson<Record<string, any>>(`/api/elevation-sheets/${sheetId}/recompute`)
+}
+
+export function fetchElevationAcceptance(sheetId: number) {
+  return fetchJson<Record<string, any>>(`/api/elevation-sheets/${sheetId}/acceptance`)
+}
+
+export function acceptElevationSheet(sheetId: number) {
+  return sheetPost(`/api/elevation-sheets/${sheetId}/accept`)
+}
+
+export function fetchResurveyTasks() {
+  return fetchJson<{ ok: boolean; count: number; tasks: Record<string, any>[] }>(
+    '/api/elevation-sheets/tasks/resurvey',
+  )
+}

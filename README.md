@@ -64,6 +64,7 @@ npm run dev
 | 陶器类型学 | `ceramic_typology` | 类型记录 | 器物编号、器型类型、纹饰描述 |
 | 发掘日志 | `daily_journal` | 日志档案 | 发掘日期、所属探方、工作内容 |
 | 测绘记录 | `survey_mapping` | 测绘数据 | 测绘对象、测绘方法、控制点数量 |
+| 剖面高程确认单 | `elevation_confirmation` | 高程确认单 | 所属探方、剖面编号、当前基准、基准版本、测点记录、复核分段 |
 | 田野报告 | `field_report` | 报告档案 | 报告编号、所属遗址、报告章节 |
 | 学术论文 | `academic_paper` | 论文档案 | 论文标题、研究遗址、作者团队 |
 | 合作团队 | `cooperation_team` | 团队档案 | 团队名称、所属机构、参与人员 |
@@ -75,3 +76,37 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 剖面高程确认单（高程核验一致性）
+
+`elevation_confirmation` 把测绘高程与基准纳入同一份可复算记录，解决测绘高程与基准分开查看、
+零点更正后结果不一致的问题。核心规则：
+
+- **同一份测点记录复算**：确认单持有整组复核起点与全部控制点，高程 = 测点原始读数 + 基准版本零点更正量；
+  层厚 = 同一基准版本下上下界测点高程差，共同零点平移不改变层厚。
+- **原始读数冻结、基准只追加**：点位签认后原始读数不可改；补报新高程只追加新基准版本并更正共同零点，
+  历史读数与已复核段的签名、采用基准全部保留，补正不会把已核段静默标成新结果。
+- **跨探方隔离**：一个探方的同名控制点不允许接到另一探方的剖面对应确认单（签认时拒收）。
+- **地层复核闸门**：地层记录「提交复核」必须关联本探方本地层的确认单，且测点能从同一记录复算，否则拒绝。
+- **重开与验收**：换基准后可重新打开原单，查看未结段可沿用的已确认测点版本与测绘人员待复测原点；
+  验收回执逐段给出「能否按整组旧测点继续复核／能否交现场使用／哪一方重新签测」。
+
+领域接口（通用列表/登记/导出/动作仍走 `/api/elevation_confirmation`）：
+
+| 接口 | 说明 |
+| --- | --- |
+| `POST /api/elevation-sheets` | 编制确认单（可同时登记整组起点） |
+| `POST /api/elevation-sheets/{id}/points` | 点位签认（跨探方同名控制点拒收） |
+| `POST /api/elevation-sheets/{id}/segments` | 登记复核分段及上下界测点 |
+| `POST /api/elevation-sheets/{id}/segments/verify` | 分段层厚复核（已复核段不可静默重签） |
+| `POST /api/elevation-sheets/{id}/corrections` | 补报新高程，追加基准版本并更正共同零点 |
+| `POST /api/elevation-sheets/{id}/reopen` | 换基准后重开原单 |
+| `GET /api/elevation-sheets/{id}/recompute` | 从同一份测点记录复算各版本高程与层厚 |
+| `GET /api/elevation-sheets/{id}/acceptance` | 验收回执 |
+| `POST /api/elevation-sheets/{id}/accept` | 验收结案 |
+| `GET /api/elevation-sheets/tasks/resurvey` | 测绘人员待复测原点清单 |
+
+场景端到端核验脚本：`backend/scripts/verify_elevation_scenario.py`
+（后端启动后 `python -I scripts/verify_elevation_scenario.py`，覆盖 SURV-116 / STRA-1116
+两段复核、零点更正 1 米、重开原单与验收回执全流程）。
+
